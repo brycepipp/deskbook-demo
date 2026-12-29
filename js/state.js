@@ -1,6 +1,6 @@
-/* DeskBook v2.1 — State Manager (localStorage: deskbook_v2_1 — v1 & v2.0 untouched) */
+/* ShiftFeed — State Manager (localStorage: shiftfeed_v2_1 — v1 & v2.0 untouched) */
 (function () {
-  var STORAGE_KEY = 'deskbook_v2_1';
+  var STORAGE_KEY = 'shiftfeed_v2_1';
   var DAY_MS = 86400000;
   var HOUR_MS = 3600000;
 
