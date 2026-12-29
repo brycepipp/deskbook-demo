@@ -1,4 +1,4 @@
-/* DeskBook v2.1 — UI Views (Binder Book View, 4 Severities, Strict Role/Hotel Isolation, Auto-Read) */
+/* ShiftFeed — UI Views (Binder Book View, 4 Severities, Strict Role/Hotel Isolation, Auto-Read) */
 (function () {
   var S = function () { return window.DeskBookV21State; };
   var D = function () { return window.DeskBookV21Data; };
@@ -69,7 +69,13 @@
   }
 
   function renderBrandLogo() {
-    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="3" fill="#10B981"/><rect x="7.5" y="7" width="9" height="1.8" rx="0.9" fill="#0F172A"/><rect x="7.5" y="11" width="9" height="1.8" rx="0.9" fill="#0F172A"/><rect x="7.5" y="15" width="5.5" height="1.8" rx="0.9" fill="#0F172A"/></svg>';
+    return (
+      '<svg width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true">' +
+        '<path d="M43 19H28a8 8 0 0 0 0 16h8a8 8 0 0 1 0 16H21" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/>' +
+        '<path d="M38 12l8 7-8 7" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="M26 44l-8 7 8 7" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>'
+    );
   }
 
   function renderTurtleSvg() {
@@ -138,7 +144,7 @@
           '<div class="topbar-left">' +
             '<button class="brand" data-action="go-home" type="button">' +
               '<span class="brand-icon">' + renderBrandLogo() + '</span>' +
-              '<span>Desk<span class="brand-accent">Book</span></span>' +
+              '<span>Shift<span class="brand-accent">Feed</span></span>' +
             '</button>' +
             '<span class="version-pill">v2.1</span>' +
             propControl +
@@ -669,7 +675,7 @@
     return (
       '<div class="section-card"><div class="section-head"><div><h2>🏨 Businesses & Properties</h2><p class="section-sub">Owner &amp; Admin only. Regular staff only see their assigned hotel.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" type="button" data-action="export-csv">📊 Export CSV</button><button class="btn btn-primary" type="button" data-action="open-add-property">+ Add Business</button></div></div><div class="card-grid-3">' + propsHtml + '</div></div>' +
       '<div class="section-card"><div class="section-head"><div><h2>👥 Staff Accounts, Assigned Hotels &amp; PINs</h2><p class="section-sub">Each clerk is locked strictly to their hotel. Only Owner (Aunt Tanna) &amp; Admin (cousin) see all hotels and read receipts.</p></div><button class="btn btn-primary" type="button" data-action="open-add-user">+ Add Staff</button></div><div style="display:flex;flex-direction:column;gap:9px;">' + usersHtml + '</div></div>' +
-      '<div class="section-card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;"><div><h3 style="font-size:15.5px;font-weight:800;">Demo Storage Info</h3><p style="font-size:13px;color:var(--muted);">v2.1 saves in <code>deskbook_v2_1</code> — v1 and v2.0 stay saved untouched.</p></div><button class="btn btn-danger btn-sm" type="button" data-action="reset-demo">Reset v2.1 Demo</button></div>'
+      '<div class="section-card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;"><div><h3 style="font-size:15.5px;font-weight:800;">Demo Storage Info</h3><p style="font-size:13px;color:var(--muted);">ShiftFeed saves in <code>shiftfeed_v2_1</code> — older bookmarks stay saved untouched.</p></div><button class="btn btn-danger btn-sm" type="button" data-action="reset-demo">Reset Demo</button></div>'
     );
   }
 
