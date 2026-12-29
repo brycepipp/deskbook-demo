@@ -342,11 +342,20 @@
       case 'toggle-reaction': S.toggleReaction(target.getAttribute('data-id'), target.getAttribute('data-emoji')); renderAll(); break;
       case 'toggle-grudge-reaction': S.toggleGrudgeReaction(target.getAttribute('data-id'), target.getAttribute('data-emoji')); renderAll(); break;
       case 'toggle-pin': {
-        var pu = S.togglePin(target.getAttribute('data-id')); renderAll(); showToast(pu && pu.pinned ? 'Pinned.' : 'Unpinned.'); break;
+        var pr = S.togglePin(target.getAttribute('data-id'));
+        if (!pr || !pr.ok) { showToast(pr && pr.error ? pr.error : 'Cannot change pin.'); break; }
+        renderAll();
+        if (pr.log.pinned) showToast('Pinned.');
+        else if (pr.log.severity === 'per_tanna') showToast('Unpinned — anyone who hasn\'t opened it still sees it in Catch Me Up.', 'turtle');
+        else showToast('Unpinned.');
+        break;
       }
       case 'toggle-archive': {
         var al = S.getLogById(target.getAttribute('data-id')); if (!al) break;
-        S.archiveLog(al.id, !al.archived); renderAll(); showToast(al.archived ? 'Archived.' : 'Restored!'); break;
+        S.archiveLog(al.id, !al.archived); renderAll();
+        if (al.archived && al.severity === 'per_tanna') showToast('Removed from feed — anyone who hasn\'t opened it still sees it in Catch Me Up.', 'turtle');
+        else showToast(al.archived ? 'Archived.' : 'Restored!');
+        break;
       }
       case 'copy-sms': copySmsSummary(target.getAttribute('data-id')); break;
       case 'export-report': exportReport(target.getAttribute('data-id')); break;
@@ -410,6 +419,10 @@
         document.getElementById('lf-severity').value = tpl.severity;
         document.getElementById('lf-title').value = tpl.title;
         document.getElementById('lf-body').value = tpl.body;
+        if (tpl.severity === 'per_tanna') {
+          var pinBox = document.getElementById('lf-pinned');
+          if (pinBox) pinBox.checked = true;
+        }
         modalRoot.querySelectorAll('.template-btn').forEach(function (b) { b.classList.toggle('active', b === target); });
         collectDraft();
         break;
@@ -446,7 +459,13 @@
       var gs = document.getElementById('grudge-search'); if (gs) { gs.focus(); gs.setSelectionRange(gs.value.length, gs.value.length); }
       return;
     }
-    if (e.target.closest('#log-form') && id !== 'lf-photo') collectDraft();
+    if (e.target.closest('#log-form') && id !== 'lf-photo') {
+      if (id === 'lf-severity' && e.target.value === 'per_tanna') {
+        var pinChk = document.getElementById('lf-pinned');
+        if (pinChk) pinChk.checked = true;
+      }
+      collectDraft();
+    }
   });
 
   document.addEventListener('change', function (e) {
@@ -487,7 +506,13 @@
       });
       e.target.value = ''; return;
     }
-    if (e.target.closest('#log-form') && id !== 'lf-photo') collectDraft();
+    if (e.target.closest('#log-form') && id !== 'lf-photo') {
+      if (id === 'lf-severity' && e.target.value === 'per_tanna') {
+        var pinChk = document.getElementById('lf-pinned');
+        if (pinChk) pinChk.checked = true;
+      }
+      collectDraft();
+    }
   });
 
   document.addEventListener('submit', function (e) {
