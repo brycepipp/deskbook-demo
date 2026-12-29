@@ -1,7 +1,7 @@
 {
   "name": "DeskBook — Hotel Pass-On Logbook",
   "short_name": "DeskBook",
-  "description": "Simple digital hotel shift logbook for front desk staff and ownership.",
+  "description": "Simple digital hotel shift logbook with binder view for front desk staff and ownership.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0F172A",
