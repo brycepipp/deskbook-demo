@@ -188,12 +188,13 @@
   }
 
   /* ===== Smart Catch-Up Rule (NO Vacation Mode!) =====
-     - Per Tanna: ALWAYS in Catch-Up regardless of age
+     - Per Tanna: ALWAYS in Catch-Up for anyone who hasn't opened it — even if unpinned or archived/removed, no matter how long!
      - Critical: in Catch-Up for 7 days (falls off after 7 days)
      - Follow-Up & FYI: in Catch-Up for last 24 hours only */
   function isEligibleForCatchUp(log) {
-    if (!log || log.archived) return false;
+    if (!log) return false;
     if (log.severity === 'per_tanna') return true;
+    if (log.archived) return false;
     var ageMs = Date.now() - new Date(log.createdAt).getTime();
     if (log.severity === 'critical') return ageMs <= 7 * DAY_MS;
     return ageMs <= 24 * HOUR_MS;
@@ -246,6 +247,7 @@
     var pool = state.logs.filter(function (l) {
       if (pid !== 'all' && l.propertyId !== pid) return false;
       if (showArchived) return !!l.archived;
+      if (f.unreadOnly) return isUnreadForCatchUp(l, state.activeUserId);
       return !l.archived;
     });
 
@@ -308,7 +310,7 @@
   function getCatchUpLogs(overridePropId) {
     var uid = state.activeUserId;
     var sevMeta = window.DeskBookV21Data.severities;
-    return getScopedLogs(false, overridePropId)
+    return getScopedLogs(true, overridePropId)
       .filter(function (l) { return isUnreadForCatchUp(l, uid); })
       .sort(function (a, b) {
         var ra = sevMeta[a.severity] ? sevMeta[a.severity].rank : 0;
@@ -333,19 +335,21 @@
   }
 
   function getKPIs(overridePropId) {
-    var scoped = getScopedLogs(false, overridePropId);
+    var allScoped = getScopedLogs(true, overridePropId);
     var uid = state.activeUserId;
     var unread = 0, active = 0, highActive = 0, pinned = 0, resolvedToday = 0;
     var now = new Date();
-    for (var i = 0; i < scoped.length; i++) {
-      var l = scoped[i];
+    for (var i = 0; i < allScoped.length; i++) {
+      var l = allScoped[i];
       if (isUnreadForCatchUp(l, uid)) unread++;
+      if (l.archived) continue;
       if (l.status !== 'resolved') active++;
       if ((l.severity === 'critical' || l.severity === 'per_tanna') && l.status !== 'resolved') highActive++;
       if (l.pinned) pinned++;
       if (l.status === 'resolved' && isSameLocalDay(l.createdAt, now)) resolvedToday++;
     }
-    return { unread: unread, active: active, highActive: highActive, pinned: pinned, resolvedToday: resolvedToday, total: scoped.length };
+    var visibleCount = allScoped.filter(function (l) { return !l.archived; }).length;
+    return { unread: unread, active: active, highActive: highActive, pinned: pinned, resolvedToday: resolvedToday, total: visibleCount };
   }
 
   /* ===== Binder Book Days Index ===== */
@@ -489,7 +493,7 @@
       shift: getCurrentShift(now),
       authorId: state.activeUserId,
       createdAt: now.toISOString(),
-      pinned: !!data.pinned,
+      pinned: (data.severity === 'per_tanna') ? true : !!data.pinned,
       archived: false,
       reminderDate: String(data.reminderDate || '').trim(),
       attachments: Array.isArray(data.attachments) ? data.attachments : [],
@@ -534,7 +538,12 @@
     if (updates.category !== undefined) log.category = updates.category;
     if (updates.tags !== undefined) log.tags = normalizeTags(updates.tags);
     if (updates.room !== undefined) log.room = String(updates.room).trim();
-    if (updates.pinned !== undefined) log.pinned = !!updates.pinned;
+    if (updates.pinned !== undefined) {
+      if (log.severity === 'per_tanna' && !isAdminOrOwner()) log.pinned = true;
+      else log.pinned = !!updates.pinned;
+    }
+    if (log.severity === 'per_tanna' && updates.severity === 'per_tanna' && !isAdminOrOwner()) log.pinned = true;
+    if (updates.severity === 'per_tanna' && updates.pinned === undefined) log.pinned = true;
     if (updates.reminderDate !== undefined) log.reminderDate = String(updates.reminderDate || '').trim();
     if (updates.attachments !== undefined) log.attachments = updates.attachments;
     return { entry: log, saved: save() };
@@ -559,17 +568,20 @@
 
   function togglePin(logId) {
     var log = getLogById(logId);
-    if (!log) return null;
+    if (!log) return { ok: false, log: null, error: 'Note not found.' };
+    if (log.severity === 'per_tanna' && log.pinned && !isAdminOrOwner()) {
+      return { ok: false, log: log, error: 'Only Aunt Tanna or Admin can unpin a Per Tanna note.' };
+    }
     log.pinned = !log.pinned;
     if (!log.comments) log.comments = [];
     var u = getActiveUser();
     log.comments.push({
       id: 'c_sys_' + Date.now(), authorId: state.activeUserId, createdAt: new Date().toISOString(),
       shift: getCurrentShift(), system: true,
-      text: (u ? u.name : 'User') + (log.pinned ? ' pinned this entry.' : ' unpinned this entry.')
+      text: (u ? u.name : 'User') + (log.pinned ? ' pinned this entry.' : (' unpinned this entry.' + (log.severity === 'per_tanna' ? ' Staff who have not opened it yet will still see it in Catch Me Up.' : '')))
     });
     save();
-    return log;
+    return { ok: true, log: log };
   }
 
   function setLogStatus(logId, newStatus) {
