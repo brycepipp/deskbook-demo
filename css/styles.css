@@ -1,12 +1,12 @@
-/* DeskBook v2 — Decluttered, Senior-Friendly Design System + Aunt Tanna's Turtle Theme */
+/* ShiftFeed — Royal Blue & White Brand System + Binder View + Aunt Tanna's Turtle Theme */
 
 :root {
-  --navy: #0F172A;
-  --navy-soft: #1E293B;
-  --emerald: #10B981;
-  --emerald-dark: #059669;
-  --emerald-bg: #ECFDF5;
-  --emerald-border: #A7F3D0;
+  --navy: #002D62;
+  --navy-soft: #1E3A5F;
+  --emerald: #1D4ED8;
+  --emerald-dark: #1E40AF;
+  --emerald-bg: #EFF6FF;
+  --emerald-border: #BFDBFE;
 
   /* Sea-Turtle Theme (Owner Hub & Grudge Book) */
   --turtle: #0D9488;
@@ -72,8 +72,10 @@ html[data-theme="dark"] {
   --text-secondary: #CBD5E1;
   --muted: #94A3B8;
 
-  --emerald-bg: rgba(16, 185, 129, 0.16);
-  --emerald-border: rgba(16, 185, 129, 0.4);
+  --emerald: #3B82F6;
+  --emerald-dark: #2563EB;
+  --emerald-bg: rgba(59, 130, 246, 0.18);
+  --emerald-border: rgba(96, 165, 250, 0.42);
 
   --turtle: #2DD4BF;
   --turtle-dark: #14B8A6;
@@ -100,7 +102,7 @@ html[data-theme="dark"] {
   --fyi-border: rgba(96, 165, 250, 0.36);
 
   --resolved: #34D399;
-  --resolved-bg: rgba(16, 185, 129, 0.16);
+  --resolved-bg: rgba(29, 78, 216, 0.16);
   --resolved-border: rgba(52, 211, 153, 0.36);
 
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.38);
@@ -171,29 +173,30 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   padding: 0;
 }
 .brand-icon {
-  width: 32px; height: 32px;
-  border-radius: 9px;
-  background: #0F172A;
+  width: 34px; height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #003B73 0%, #1D4ED8 100%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(29, 78, 216, 0.25);
 }
 html[data-theme="dark"] .brand-icon {
-  background: #1E293B;
-  border: 1px solid #334155;
+  background: linear-gradient(135deg, #003B73 0%, #2563EB 100%);
+  border: 1px solid rgba(147, 197, 253, 0.35);
 }
 .brand-accent { color: var(--emerald); }
 .version-pill {
   font-size: 11px;
   font-weight: 700;
-  color: var(--turtle-dark);
-  background: var(--turtle-bg-2);
-  border: 1px solid var(--turtle-border);
+  color: var(--emerald-dark);
+  background: var(--emerald-bg);
+  border: 1px solid var(--emerald-border);
   padding: 2px 8px;
   border-radius: 999px;
 }
-html[data-theme="dark"] .version-pill { color: #5EEAD4; }
+html[data-theme="dark"] .version-pill { color: #93C5FD; }
 
 .property-select-wrap {
   display: inline-flex;
@@ -452,7 +455,7 @@ html[data-theme="dark"] .mention-banner {
 .kpi-card:hover { border-color: var(--border-strong); transform: translateY(-1px); box-shadow: var(--shadow-md); }
 .kpi-card.active {
   border-color: var(--emerald);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.18);
 }
 .kpi-label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .kpi-value {
@@ -553,7 +556,7 @@ html[data-theme="dark"] .mention-banner {
 .input:focus, .select:focus, .textarea:focus {
   border-color: var(--emerald);
   background: var(--surface);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16);
 }
 .search-input { padding-left: 36px; }
 .select option { background: var(--surface); color: var(--text); }
@@ -655,7 +658,7 @@ html[data-theme="dark"] .filter-chip { color: #34D399; }
 .log-card.sev-followup { border-left-color: var(--followup); }
 .log-card.sev-fyi { border-left-color: var(--fyi); }
 .log-card.is-unread {
-  background: linear-gradient(90deg, rgba(16, 185, 129, 0.055) 0%, var(--surface) 20%);
+  background: linear-gradient(90deg, rgba(29, 78, 216, 0.055) 0%, var(--surface) 20%);
 }
 .log-card.is-resolved { opacity: 0.85; }
 .log-card.is-archived { opacity: 0.72; border-style: dashed; }
@@ -1442,7 +1445,7 @@ html[data-theme="dark"] .draft-indicator { color: #34D399; }
   }
 }
 
-/* ===== DeskBook v2.1 Additions: Per Tanna Severity, Locked Hotel Badge & Physical Binder View ===== */
+/* ===== ShiftFeed v2.1 Additions: Per Tanna Severity, Locked Hotel Badge & Physical Binder View ===== */
 .log-card.sev-per_tanna { border-left-color: var(--turtle); background: linear-gradient(90deg, rgba(13, 148, 136, 0.055) 0%, var(--surface) 22%); }
 .badge-sev-per_tanna { background: var(--turtle-bg-2); color: var(--turtle-dark); border-color: var(--turtle-border); }
 html[data-theme="dark"] .badge-sev-per_tanna { color: #5EEAD4; }
@@ -1552,7 +1555,7 @@ html[data-theme="dark"] .book-tab.tab-important.active { color: #5EEAD4; }
   border-radius: 50%;
   background: var(--emerald);
   display: inline-block;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.25);
 }
 
 .book-page {
@@ -1621,7 +1624,7 @@ html[data-theme="dark"] .book-page-kicker { color: #5EEAD4; }
 .book-entry.sev-followup { border-left-color: var(--followup); }
 .book-entry.sev-fyi { border-left-color: var(--fyi); }
 .book-entry.is-unread {
-  background: linear-gradient(90deg, rgba(16, 185, 129, 0.06) 0%, transparent 28%);
+  background: linear-gradient(90deg, rgba(29, 78, 216, 0.06) 0%, transparent 28%);
 }
 .book-entry-top {
   display: flex;
