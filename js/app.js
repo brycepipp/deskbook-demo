@@ -1,4 +1,4 @@
-/* DeskBook v2.1 — Application Controller (Auto-Read on Open, Binder Nav, Strict Role Locks) */
+/* ShiftFeed — Application Controller (Auto-Read on Open, Binder Nav, Strict Role Locks) */
 (function () {
   var S = window.DeskBookV21State;
   var D = window.DeskBookV21Data;
@@ -189,7 +189,7 @@
     var csv = S.buildLogsCsv();
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
-    var a = document.createElement('a'); a.href = url; a.download = 'DeskBook_Logs_' + S.todayYmd() + '.csv';
+    var a = document.createElement('a'); a.href = url; a.download = 'ShiftFeed_Logs_' + S.todayYmd() + '.csv';
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     showToast('Downloaded Google Sheets-ready CSV!');
@@ -438,8 +438,8 @@
       case 'remove-attachment': activeModal.attachments.splice(Number(target.getAttribute('data-idx')), 1); refreshUploadPreviews(); collectDraft(); break;
       case 'clear-draft': S.clearDraft(); activeModal.attachments = []; activeModal.initialData = {}; renderOverlays(); showToast('Draft cleared.'); break;
       case 'reset-demo':
-        if (window.confirm('Reset DeskBook v2.1 demo? (v1 and v2.0 bookmarks stay untouched.)')) {
-          S.reset(); activeDrawer = null; activeModal = null; renderAll(); showToast('v2.1 demo reset.');
+        if (window.confirm('Reset ShiftFeed demo? (v1 and v2.0 bookmarks stay untouched.)')) {
+          S.reset(); activeDrawer = null; activeModal = null; renderAll(); showToast('ShiftFeed demo reset.');
         }
         break;
       default: break;
