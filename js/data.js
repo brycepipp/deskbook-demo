@@ -1,5 +1,10 @@
-/* DeskBook v2 — Seed Data, Quick Contacts, Grudge Book & Templates */
+/* DeskBook v2.1 — Seed Data (4 Severities, Hotel-Isolated Staff, Binder-Ready Dates) */
 (function () {
+  function isoHoursAgo(hoursAgo) {
+    var d = new Date(Date.now() - hoursAgo * 3600 * 1000);
+    return d.toISOString();
+  }
+
   function isoOffset(daysAgo, hour, minute) {
     var d = new Date();
     d.setDate(d.getDate() - daysAgo);
@@ -10,10 +15,7 @@
   function dateOnlyOffset(daysFromNow) {
     var d = new Date();
     d.setDate(d.getDate() + daysFromNow);
-    var y = d.getFullYear();
-    var m = String(d.getMonth() + 1).padStart(2, '0');
-    var day = String(d.getDate()).padStart(2, '0');
-    return y + '-' + m + '-' + day;
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
   var securitySnapSvg =
@@ -43,7 +45,7 @@
       '</svg>'
     );
 
-  window.DeskBookV2Data = {
+  window.DeskBookV21Data = {
     properties: [
       {
         id: 'prop_bw',
@@ -55,7 +57,7 @@
           { id: 'ct_1', label: 'Non-Emergency Police', role: 'Dispatch', phone: '(208) 555-0140' },
           { id: 'ct_2', label: 'Valley HVAC & Plumbing', role: '24/7 Maintenance', phone: '(208) 555-0182' },
           { id: 'ct_3', label: 'Northstar Locksmith', role: 'Key & Door Help', phone: '(208) 555-0166' },
-          { id: 'ct_4', label: 'cousin (On-Call)', role: 'Manager', phone: '(208) 555-0191' },
+          { id: 'ct_4', label: 'cousin (Admin)', role: 'On-Call Admin', phone: '(208) 555-0191' },
           { id: 'ct_5', label: 'Aunt Tanna', role: 'Owner', phone: '(208) 555-0100' }
         ]
       },
@@ -68,7 +70,7 @@
         contacts: [
           { id: 'ct_6', label: 'Non-Emergency Police', role: 'Dispatch', phone: '(208) 555-0140' },
           { id: 'ct_7', label: 'Valley Heating (Boiler)', role: 'Priority Vendor', phone: '(208) 555-0182' },
-          { id: 'ct_8', label: 'cousin (On-Call)', role: 'Manager', phone: '(208) 555-0191' },
+          { id: 'ct_8', label: 'cousin (Admin)', role: 'On-Call Admin', phone: '(208) 555-0191' },
           { id: 'ct_9', label: 'Aunt Tanna', role: 'Owner', phone: '(208) 555-0100' }
         ]
       },
@@ -81,7 +83,7 @@
         contacts: [
           { id: 'ct_10', label: 'Kamiah City Dispatch', role: 'Non-Emergency', phone: '(208) 555-0124' },
           { id: 'ct_11', label: 'Clearwater Plumbing', role: 'Maintenance', phone: '(208) 555-0177' },
-          { id: 'ct_12', label: 'cousin (On-Call)', role: 'Manager', phone: '(208) 555-0191' },
+          { id: 'ct_12', label: 'cousin (Admin)', role: 'On-Call Admin', phone: '(208) 555-0191' },
           { id: 'ct_13', label: 'Aunt Tanna', role: 'Owner', phone: '(208) 555-0100' }
         ]
       }
@@ -93,7 +95,7 @@
         name: 'Aunt Tanna',
         role: 'Owner',
         isOwner: true,
-        isManager: true,
+        isAdmin: true,
         pin: '0000',
         avatar: 'AT',
         color: '#0D9488',
@@ -103,9 +105,9 @@
       {
         id: 'u_cousin',
         name: 'cousin',
-        role: 'Manager',
+        role: 'Admin',
         isOwner: false,
-        isManager: true,
+        isAdmin: true,
         pin: '1234',
         avatar: 'C',
         color: '#10B981',
@@ -117,7 +119,7 @@
         name: 'Sarah M.',
         role: 'Front Desk (Day)',
         isOwner: false,
-        isManager: false,
+        isAdmin: false,
         pin: '1111',
         avatar: 'SM',
         color: '#2563EB',
@@ -129,7 +131,7 @@
         name: 'Marcus T.',
         role: 'Front Desk (Evening)',
         isOwner: false,
-        isManager: false,
+        isAdmin: false,
         pin: '2222',
         avatar: 'MT',
         color: '#D97706',
@@ -141,20 +143,45 @@
         name: 'Elena R.',
         role: 'Night Audit',
         isOwner: false,
-        isManager: false,
+        isAdmin: false,
         pin: '3333',
         avatar: 'ER',
         color: '#7C3AED',
         propertyId: 'prop_bw',
         online: false
+      },
+      {
+        id: 'u_diane',
+        name: 'Diane K.',
+        role: 'Front Desk',
+        isOwner: false,
+        isAdmin: false,
+        pin: '4444',
+        avatar: 'DK',
+        color: '#9333EA',
+        propertyId: 'prop_helgeson',
+        online: false
+      },
+      {
+        id: 'u_trevor',
+        name: 'Trevor B.',
+        role: 'Front Desk',
+        isOwner: false,
+        isAdmin: false,
+        pin: '5555',
+        avatar: 'TB',
+        color: '#059669',
+        propertyId: 'prop_kamiah',
+        online: false
       }
     ],
 
+    /* Exact 4 severity levels requested for v2.1 */
     severities: {
-      critical: { key: 'critical', label: 'Critical / Emergency', short: 'Critical', icon: '🚨', rank: 4 },
-      urgent:   { key: 'urgent',   label: 'Urgent — Action Needed', short: 'Urgent', icon: '🟠', rank: 3 },
-      followup: { key: 'followup', label: 'Follow-Up / Watch', short: 'Follow-Up', icon: '🟡', rank: 2 },
-      fyi:      { key: 'fyi',      label: 'FYI / Shift Info', short: 'FYI', icon: '🔵', rank: 1 }
+      critical:  { key: 'critical',  label: 'Critical',  short: 'Critical',  icon: '🚨', rank: 4 },
+      per_tanna: { key: 'per_tanna', label: 'Per Tanna', short: 'Per Tanna', icon: '🐢', rank: 3 },
+      followup:  { key: 'followup',  label: 'Follow-Up', short: 'Follow-Up', icon: '🟡', rank: 2 },
+      fyi:       { key: 'fyi',       label: 'FYI',       short: 'FYI',       icon: '🔵', rank: 1 }
     },
 
     statuses: {
@@ -189,8 +216,8 @@
       'maintenance',
       'ooo-room',
       'vip',
+      'per-tanna',
       'late-checkout',
-      'noise',
       'lost-and-found',
       'billing',
       'kudos'
@@ -198,6 +225,14 @@
 
     templates: [
       { id: 'blank', label: 'Blank Note', category: 'Shift Handoff', severity: 'fyi', title: '', body: '' },
+      {
+        id: 'per_tanna',
+        label: '🐢 Per Tanna',
+        category: 'Shift Handoff',
+        severity: 'per_tanna',
+        title: 'Per Tanna: ',
+        body: 'Instruction / rule from Tanna: \nWho this applies to: \nEffective until: \nQuestions? Contact Aunt Tanna or cousin.'
+      },
       {
         id: 'security',
         label: '🚨 Security / Police',
@@ -210,7 +245,7 @@
         id: 'maintenance',
         label: '🔧 Maintenance',
         category: 'Maintenance',
-        severity: 'urgent',
+        severity: 'followup',
         title: 'Maintenance Issue — ',
         body: 'Room / Area: \nIssue description: \nGuest moved to new room?: \nTemporary fix done: \nVendor / Maintenance notified?: '
       },
@@ -231,14 +266,6 @@
         body: 'Item description: \nWhere found & by whom: \nStored in: \nPossible guest / room #: \nContact attempted?: '
       },
       {
-        id: 'handoff',
-        label: '📋 Shift Handoff',
-        category: 'Shift Handoff',
-        severity: 'fyi',
-        title: 'Shift Handoff Notes — ',
-        body: 'Pending check-ins / late arrivals: \nCash drawer / batch status: \nVIPs or groups to watch: \nOpen maintenance or requests: '
-      },
-      {
         id: 'shoutout',
         label: '🌟 Team Shoutout',
         category: 'Team Shoutout',
@@ -248,9 +275,9 @@
       }
     ],
 
-    /* ===== Aunt Tanna's Grudge Book Reference Data ===== */
+    /* Aunt Tanna's Grudge Book metadata */
     grudgeLevels: {
-      side_eye:     { key: 'side_eye',     label: 'Mild Side-Eye',         icon: '🐢' },
+      side_eye:     { key: 'side_eye',     label: 'Mild Side-Eye',          icon: '🐢' },
       skipped_book: { key: 'skipped_book', label: 'Skipped the Shift Feed', icon: '🔥' },
       repeat:       { key: 'repeat',       label: 'Repeat Offender',        icon: '🌋' }
     },
@@ -298,18 +325,18 @@
         targetUserId: 'u_marcus',
         propertyId: 'prop_bw',
         title: 'Missed the Room 214 AC note before answering guest call',
-        body: 'Post was sitting right at the top of the Evening feed! Please hit "Mark as Read" on every open maintenance note at start of shift so we don\'t double-book OOO rooms.\n\nFriendly reminder given. Moving off thin ice after 3 straight clean shift reads.',
+        body: 'Post was sitting right at the top of the page! Please open every note in Catch Me Up at start of shift so we don\'t double-book OOO rooms.\n\nFriendly reminder given. Moving off thin ice after 3 straight clean shift reads.',
         level: 'skipped_book',
         status: 'thin_ice',
         authorId: 'u_tanna',
-        createdAt: isoOffset(0, 19, 10),
-        reactions: { '🐢': ['u_tanna'], '👀': ['u_cousin'] },
+        createdAt: isoHoursAgo(4),
+        reactions: { '🐢': ['u_tanna'] },
         comments: [
           {
             id: 'gc_1',
             authorId: 'u_tanna',
-            createdAt: isoOffset(0, 19, 25),
-            text: 'Talked to cousin—he\'s reminding everyone about the new "Catch Me Up" button tomorrow.'
+            createdAt: isoHoursAgo(3),
+            text: 'Talked to cousin—he\'s showing everyone the new Book tab tomorrow.'
           }
         ]
       },
@@ -317,24 +344,28 @@
         id: 'gr_2',
         targetUserId: 'u_elena',
         propertyId: 'prop_bw',
-        title: 'Didn\'t mark the Hit & Run post as read yet',
-        body: 'Adding a mild turtle side-eye until the Hit & Run alert gets clicked as Seen. Even on Night Audit we need eyes on police reports!',
+        title: 'Hasn\'t opened the Hit & Run post yet',
+        body: 'Adding a mild turtle side-eye until the Hit & Run alert gets opened. Even on Night Audit we need eyes on police reports!',
         level: 'side_eye',
         status: 'active',
         authorId: 'u_tanna',
-        createdAt: isoOffset(0, 14, 40),
+        createdAt: isoHoursAgo(8),
         reactions: { '🐢': ['u_tanna'] },
         comments: []
       }
     ],
 
+    /* Seed logs carefully dated to showcase:
+       - Per Tanna: ALWAYS stays in Catch-Up (even 9 days old!)
+       - Critical: stays in Catch-Up for 7 days (3d = IN, 10d = FALLS OFF)
+       - Follow-Up & FYI: stays in Catch-Up for 24 hours only */
     logs: [
       {
         id: 'log_1001',
         propertyId: 'prop_bw',
         title: 'Parking Lot Hit & Run — South Entrance (Plate 7K-XM412)',
         body:
-          'At approx. 1:42 PM a silver mid-size SUV (believed Honda CR-V or similar) clipped the rear driver-side bumper of our guest\'s parked dark blue Ford F-150 while backing out near the south entrance.\n\n' +
+          'A silver mid-size SUV (believed Honda CR-V or similar) clipped the rear driver-side bumper of our guest\'s parked dark blue Ford F-150 while backing out near the south entrance.\n\n' +
           '• License Plate captured: 7K-XM412 (Idaho)\n' +
           '• Affected Guest: David Miller, Room 204\n' +
           '• Security Camera: CAM-04, timestamp 13:40–13:46\n' +
@@ -343,11 +374,11 @@
         severity: 'critical',
         status: 'in_progress',
         category: 'Security / Police',
-        tags: ['hit-and-run', 'parking-lot', 'police-report', 'plate-7K-XM412'],
+        tags: ['hit-and-run', 'parking-lot', 'police-report'],
         room: '204',
         shift: 'Morning (7–3)',
         authorId: 'u_sarah',
-        createdAt: isoOffset(0, 13, 55),
+        createdAt: isoHoursAgo(5),
         pinned: true,
         archived: false,
         reminderDate: '',
@@ -358,21 +389,21 @@
           {
             id: 'c_1001_1',
             authorId: 'u_marcus',
-            createdAt: isoOffset(0, 16, 18),
+            createdAt: isoHoursAgo(3),
             shift: 'Evening (3–11)',
-            text: 'Officer Jenkins stopped by at 4:05 PM while Sarah was off shift. I read the full log and handed him plate # 7K-XM412, witness notes, and camera timestamp. Police Case #26-4419.'
+            text: 'Officer Jenkins stopped by while Sarah was off shift. I opened this note and gave him plate # 7K-XM412, witness notes, and camera timestamp. Police Case #26-4419.'
           },
           {
             id: 'c_1001_2',
             authorId: 'u_cousin',
-            createdAt: isoOffset(0, 17, 5),
+            createdAt: isoHoursAgo(2),
             shift: 'Evening (3–11)',
             text: 'Awesome handoff Marcus & Sarah! Guest in 204 appreciates how fast we had the plate ready.'
           }
         ],
         editHistory: [
           {
-            editedAt: isoOffset(0, 14, 8),
+            editedAt: isoHoursAgo(4.5),
             editedBy: 'Sarah M.',
             note: 'Updated details (added USB clip label & guest room #204)',
             beforeTitle: 'Parking Lot Hit & Run — South Entrance',
@@ -385,22 +416,69 @@
         propertyId: 'prop_bw',
         title: 'Room 214 AC Unit Rattling Loudly — Guest Moved to 218',
         body:
-          'Guest checked in at 5:30 PM and reported a loud metallic rattle every time the PTAC fan kicks on. Moved guest to Room 218 (same King layout) and comped parking tonight.\n\n' +
+          'Guest checked in and reported a loud metallic rattle every time the PTAC fan kicks on. Moved guest to Room 218 (same King layout) and comped parking tonight.\n\n' +
           'Room 214 is marked OOO in the PMS until maintenance inspects the blower fan tomorrow morning. Do NOT re-sell tonight.',
-        severity: 'urgent',
+        severity: 'followup',
         status: 'open',
         category: 'Maintenance',
-        tags: ['hvac', 'ooo-room', 'maintenance'],
+        tags: ['ooo-room', 'maintenance'],
         room: '214',
         shift: 'Evening (3–11)',
         authorId: 'u_marcus',
-        createdAt: isoOffset(0, 18, 12),
+        createdAt: isoHoursAgo(2),
         pinned: false,
         archived: false,
         reminderDate: '',
         attachments: [],
         reactions: { '👀': ['u_cousin'] },
         readBy: ['u_marcus', 'u_sarah'],
+        comments: [],
+        editHistory: []
+      },
+      {
+        id: 'log_1004',
+        propertyId: 'prop_bw',
+        title: 'Lost & Found: Blue iPad Found in Breakfast Area',
+        body:
+          'Housekeeping found a blue iPad (clear case, locked screen) left on the corner booth near the waffle maker after breakfast.\n\n' +
+          'Tagged as L&F #148 and locked inside the front desk safe. Ask caller for lock-screen wallpaper or serial digits before releasing.',
+        severity: 'fyi',
+        status: 'open',
+        category: 'Lost & Found',
+        tags: ['lost-and-found'],
+        room: 'Lobby',
+        shift: 'Morning (7–3)',
+        authorId: 'u_sarah',
+        createdAt: isoHoursAgo(11),
+        pinned: false,
+        archived: false,
+        reminderDate: '',
+        attachments: [],
+        reactions: { '👍': ['u_cousin'] },
+        readBy: ['u_sarah', 'u_cousin', 'u_tanna'],
+        comments: [],
+        editHistory: []
+      },
+      {
+        id: 'log_1006',
+        propertyId: 'prop_bw',
+        title: 'Front Entrance Automatic Door Sensor Glitching',
+        body:
+          'The south sliding door occasionally stalls half-open when windy. Use the wall switch to reset if it sticks. Tech is scheduled this week — leave this in mind during evening cold snaps.',
+        severity: 'critical',
+        status: 'open',
+        category: 'Maintenance',
+        tags: ['maintenance'],
+        room: 'Lobby',
+        shift: 'Evening (3–11)',
+        authorId: 'u_cousin',
+        createdAt: isoOffset(3, 16, 15),
+        pinned: false,
+        archived: false,
+        reminderDate: '',
+        attachments: [],
+        reactions: {},
+        readBy: ['u_cousin', 'u_sarah', 'u_tanna'],
         comments: [],
         editHistory: []
       },
@@ -413,11 +491,11 @@
         severity: 'followup',
         status: 'open',
         category: 'VIP / Special Request',
-        tags: ['wedding-block', 'vip', 'welcome-bags'],
+        tags: ['vip'],
         room: '301-312',
         shift: 'Morning (7–3)',
         authorId: 'u_cousin',
-        createdAt: isoOffset(1, 10, 20),
+        createdAt: isoOffset(2, 10, 20),
         pinned: false,
         archived: false,
         reminderDate: dateOnlyOffset(2),
@@ -428,43 +506,19 @@
         editHistory: []
       },
       {
-        id: 'log_1004',
-        propertyId: 'prop_bw',
-        title: 'Lost & Found: Blue iPad Found in Breakfast Area',
-        body:
-          'Housekeeping found a blue iPad (clear case, locked screen) left on the corner booth near the waffle maker after breakfast closed at 9:30 AM.\n\n' +
-          'Tagged as L&F #148 and locked inside the front desk safe. Ask caller for lock-screen wallpaper or serial digits before releasing.',
-        severity: 'fyi',
-        status: 'open',
-        category: 'Lost & Found',
-        tags: ['lost-and-found', 'ipad'],
-        room: 'Lobby',
-        shift: 'Morning (7–3)',
-        authorId: 'u_sarah',
-        createdAt: isoOffset(1, 9, 45),
-        pinned: false,
-        archived: false,
-        reminderDate: '',
-        attachments: [],
-        reactions: { '👍': ['u_cousin'] },
-        readBy: ['u_sarah', 'u_cousin', 'u_tanna'],
-        comments: [],
-        editHistory: []
-      },
-      {
         id: 'log_1005',
         propertyId: 'prop_bw',
         title: 'Night Audit Batch Balanced & Keycard Encoder Restarted',
         body:
-          'Batch settled cleanly at 2:45 AM with zero variances. The left keycard encoder froze once during a late check-in—power cycling it from the back strip fixed it immediately.',
+          'Batch settled cleanly with zero variances. The left keycard encoder froze once during a late check-in—power cycling it from the back strip fixed it immediately.',
         severity: 'fyi',
         status: 'resolved',
         category: 'Shift Handoff',
-        tags: ['night-audit', 'keycards'],
+        tags: [],
         room: 'Front Desk',
         shift: 'Night Audit (11–7)',
         authorId: 'u_elena',
-        createdAt: isoOffset(2, 3, 15),
+        createdAt: isoOffset(3, 3, 15),
         pinned: false,
         archived: false,
         reminderDate: '',
@@ -475,20 +529,66 @@
         editHistory: []
       },
       {
+        id: 'log_1007',
+        propertyId: 'prop_bw',
+        title: 'Per Tanna: Always Verify Photo ID on Cash/Debit Extensions',
+        body:
+          'Standing rule from Aunt Tanna: Anytime a guest extends their stay with cash or a debit card, re-verify photo ID and take a fresh incidental authorization before issuing new keys. No exceptions.',
+        severity: 'per_tanna',
+        status: 'open',
+        category: 'Billing / Folio',
+        tags: ['per-tanna', 'billing'],
+        room: 'Front Desk',
+        shift: 'Morning (7–3)',
+        authorId: 'u_tanna',
+        createdAt: isoOffset(9, 10, 0),
+        pinned: false,
+        archived: false,
+        reminderDate: '',
+        attachments: [],
+        reactions: { '🐢': ['u_tanna', 'u_cousin'] },
+        readBy: ['u_tanna', 'u_cousin', 'u_sarah'],
+        comments: [],
+        editHistory: []
+      },
+      {
+        id: 'log_1008',
+        propertyId: 'prop_bw',
+        title: 'Old Fire Panel False Alarm — Cleared by Tech (Over 7 Days Ago)',
+        body:
+          'Zone 2 smoke detector triggered due to drywall dust during hallway touch-up. Fire dept inspected and cleared the building. Posted over 7 days ago, so it automatically falls off Catch-Up while staying right here in The Book for records.',
+        severity: 'critical',
+        status: 'resolved',
+        category: 'Security / Police',
+        tags: ['maintenance'],
+        room: '2nd Floor',
+        shift: 'Evening (3–11)',
+        authorId: 'u_sarah',
+        createdAt: isoOffset(10, 19, 30),
+        pinned: false,
+        archived: false,
+        reminderDate: '',
+        attachments: [],
+        reactions: { '✅': ['u_cousin', 'u_tanna'] },
+        readBy: ['u_sarah', 'u_cousin'],
+        comments: [],
+        editHistory: []
+      },
+      {
         id: 'log_2001',
         propertyId: 'prop_helgeson',
         title: 'Boiler Room Pressure Gauge Fluctuating Slightly',
         body:
           'During morning rounds the main hot water boiler gauge was bouncing between 14 and 19 PSI (normally steady around 15). Hot water in guest rooms still feels normal.\n\n' +
           'Called Valley Heating — technician scheduled to inspect tomorrow between 9–11 AM. Front desk: check gauge once per shift and log if it climbs past 22 PSI.',
-        severity: 'urgent',
+        severity: 'critical',
         status: 'in_progress',
         category: 'Maintenance',
-        tags: ['boiler', 'maintenance'],
+        tags: ['maintenance'],
         room: 'Mechanical',
         shift: 'Morning (7–3)',
         authorId: 'u_cousin',
-        createdAt: isoOffset(0, 11, 10),
+        createdAt: isoHoursAgo(6),
         pinned: true,
         archived: false,
         reminderDate: '',
@@ -499,7 +599,7 @@
           {
             id: 'c_2001_1',
             authorId: 'u_tanna',
-            createdAt: isoOffset(0, 12, 30),
+            createdAt: isoHoursAgo(4),
             shift: 'Morning (7–3)',
             text: 'Thanks for calling Valley Heating right away. Please have them send the invoice straight to my email.'
           }
@@ -507,25 +607,48 @@
         editHistory: []
       },
       {
+        id: 'log_2003',
+        propertyId: 'prop_helgeson',
+        title: 'Per Tanna: Historic Lobby Fireplace Safety Rule',
+        body:
+          'Standing rule from Aunt Tanna: Please keep the fireplace glass screen latched at all times and shut it down at 9:30 PM sharp before Night Audit starts.',
+        severity: 'per_tanna',
+        status: 'open',
+        category: 'Shift Handoff',
+        tags: ['per-tanna'],
+        room: 'Lobby',
+        shift: 'Morning (7–3)',
+        authorId: 'u_tanna',
+        createdAt: isoOffset(6, 11, 0),
+        pinned: false,
+        archived: false,
+        reminderDate: '',
+        attachments: [],
+        reactions: { '🐢': ['u_tanna'] },
+        readBy: ['u_tanna', 'u_cousin'],
+        comments: [],
+        editHistory: []
+      },
+      {
         id: 'log_2002',
         propertyId: 'prop_helgeson',
         title: 'Repeat VIP Guest Anniversary Basket — Room 302',
         body:
-          'The Hendersons are returning for their 20th anniversary. Owner approved complimentary sparkling cider and handwritten card placed in Room 302 prior to 3:00 PM check-in.',
+          'The Hendersons are returning for their 20th anniversary. Complimentary sparkling cider and handwritten card placed in Room 302 prior to 3:00 PM check-in.',
         severity: 'followup',
         status: 'open',
         category: 'VIP / Special Request',
-        tags: ['vip', 'anniversary'],
+        tags: ['vip'],
         room: '302',
         shift: 'Evening (3–11)',
         authorId: 'u_tanna',
-        createdAt: isoOffset(1, 15, 0),
+        createdAt: isoOffset(2, 15, 0),
         pinned: false,
         archived: false,
         reminderDate: dateOnlyOffset(3),
         attachments: [],
         reactions: { '🙌': ['u_cousin'] },
-        readBy: ['u_tanna', 'u_cousin'],
+        readBy: ['u_tanna', 'u_cousin', 'u_diane'],
         comments: [],
         editHistory: []
       },
@@ -535,20 +658,20 @@
         title: 'River Fishing Guide Group — Early 5:30 AM Coffee & Grab-n-Go',
         body:
           '4 rooms with Clearwater fishing guides requested hot coffee and grab-and-go bags out by 5:30 AM sharp before launching boats.',
-        severity: 'followup',
+        severity: 'fyi',
         status: 'open',
         category: 'VIP / Special Request',
-        tags: ['early-breakfast', 'vip'],
+        tags: ['vip'],
         room: '108',
         shift: 'Evening (3–11)',
         authorId: 'u_cousin',
-        createdAt: isoOffset(0, 16, 40),
+        createdAt: isoHoursAgo(4),
         pinned: false,
         archived: false,
         reminderDate: dateOnlyOffset(1),
         attachments: [],
         reactions: { '👍': ['u_tanna'] },
-        readBy: ['u_cousin'],
+        readBy: ['u_cousin', 'u_trevor'],
         comments: [],
         editHistory: []
       },
@@ -558,20 +681,43 @@
         title: 'Card Declined on 2-Night Stay Extension — Room 108',
         body:
           'Guest in Room 108 asked to extend through Friday, but the card on file declined. Left a polite voicemail and slipped a courtesy note under the door asking them to stop by the desk before noon.',
-        severity: 'urgent',
+        severity: 'followup',
         status: 'open',
         category: 'Billing / Folio',
-        tags: ['billing', 'follow-up'],
+        tags: ['billing'],
         room: '108',
         shift: 'Night Audit (11–7)',
-        authorId: 'u_elena',
-        createdAt: isoOffset(0, 6, 20),
+        authorId: 'u_trevor',
+        createdAt: isoHoursAgo(10),
         pinned: false,
         archived: false,
         reminderDate: '',
         attachments: [],
         reactions: { '👀': ['u_cousin', 'u_tanna'] },
-        readBy: ['u_elena'],
+        readBy: ['u_trevor'],
+        comments: [],
+        editHistory: []
+      },
+      {
+        id: 'log_3003',
+        propertyId: 'prop_kamiah',
+        title: 'Per Tanna: Lock Boat Trailer Side Gate at 10 PM Sharp',
+        body:
+          'Standing rule from Aunt Tanna: Double-check the side padlock on the boat trailer parking lot at 10:00 PM every night. Let guests know they can grab the key from the desk for early 4 AM launches.',
+        severity: 'per_tanna',
+        status: 'open',
+        category: 'Security / Police',
+        tags: ['per-tanna', 'parking-lot'],
+        room: 'Parking Lot',
+        shift: 'Evening (3–11)',
+        authorId: 'u_tanna',
+        createdAt: isoOffset(4, 15, 0),
+        pinned: false,
+        archived: false,
+        reminderDate: '',
+        attachments: [],
+        reactions: { '🐢': ['u_tanna'] },
+        readBy: ['u_tanna', 'u_cousin'],
         comments: [],
         editHistory: []
       }
