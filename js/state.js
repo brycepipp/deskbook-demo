@@ -1,27 +1,29 @@
-/* DeskBook v2 — State Manager (localStorage: deskbook_v2 — completely separate from v1) */
+/* DeskBook v2.1 — State Manager (localStorage: deskbook_v2_1 — v1 & v2.0 untouched) */
 (function () {
-  var STORAGE_KEY = 'deskbook_v2';
+  var STORAGE_KEY = 'deskbook_v2_1';
+  var DAY_MS = 86400000;
+  var HOUR_MS = 3600000;
 
-  function clone(obj) {
-    return JSON.parse(JSON.stringify(obj));
-  }
+  function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
-  function todayYmd() {
-    var d = new Date();
+  function toYmd(dateObj) {
+    var d = dateObj || new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+
+  function todayYmd() { return toYmd(new Date()); }
 
   function defaultFilters() {
     return {
       search: '',
-      severity: 'all', // all | high (critical+urgent) | critical | urgent | followup | fyi
+      severity: 'all', // all | high (critical+per_tanna) | critical | per_tanna | followup | fyi
       status: 'all',   // all | active (open+in_progress) | open | in_progress | resolved | archived
       category: 'all',
-      datePreset: 'all', // all | today | yesterday | 7d | custom
+      datePreset: 'all',
       customDate: '',
       tag: '',
       roomKey: '',
-      sortBy: 'newest', // newest | oldest | severity | active
+      sortBy: 'newest',
       unreadOnly: false,
       pinnedOnly: false
     };
@@ -32,13 +34,14 @@
   }
 
   function buildDefaults() {
-    var d = window.DeskBookV2Data;
+    var d = window.DeskBookV21Data;
     return {
       theme: 'light',
       activePropertyId: 'prop_bw',
-      activeUserId: 'u_tanna', // Starts on Aunt Tanna so Owner Turtle Hub is immediately discoverable
-      activeTab: 'feed',       // feed | upcoming | rooms | manage | tanna
-      tannaSubTab: 'snapshot', // snapshot | grudges | manage
+      activeUserId: 'u_tanna',
+      activeTab: 'book',          // Default first tab: The Book (simple binder view!)
+      selectedBookKey: 'today',   // 'important' | 'YYYY-MM-DD'
+      tannaSubTab: 'snapshot',
       auditPropertyId: 'all',
       moreFiltersOpen: false,
       selectedRoomKey: '',
@@ -53,23 +56,43 @@
     };
   }
 
+  function enforceUserScope(st) {
+    var au = null;
+    for (var i = 0; i < st.users.length; i++) {
+      if (st.users[i].id === st.activeUserId) { au = st.users[i]; break; }
+    }
+    if (!au && st.users.length) {
+      au = st.users[0];
+      st.activeUserId = au.id;
+    }
+    if (!au) return;
+    var isPriv = !!(au.isOwner || au.isAdmin);
+    if (!isPriv) {
+      st.activePropertyId = au.propertyId || (st.properties[0] ? st.properties[0].id : 'prop_bw');
+      if (st.activeTab === 'tanna' || st.activeTab === 'manage') st.activeTab = 'book';
+      if (st.filters && st.filters.status === 'archived') st.filters.status = 'all';
+    } else if (!au.isOwner && st.activeTab === 'tanna') {
+      st.activeTab = 'book';
+    }
+  }
+
   function load() {
     var defs = buildDefaults();
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defs;
+      if (!raw) {
+        defs.selectedBookKey = todayYmd();
+        return defs;
+      }
       var parsed = JSON.parse(raw);
       var merged = Object.assign(defs, parsed, {
         filters: Object.assign(defaultFilters(), parsed.filters || {}),
         grudgeFilters: Object.assign(defaultGrudgeFilters(), parsed.grudgeFilters || {})
       });
-      // Guard: if saved active user isn't owner, never stay on Tanna's Hub
-      var au = merged.users.filter(function (u) { return u.id === merged.activeUserId; })[0];
-      if ((!au || !au.isOwner) && merged.activeTab === 'tanna') {
-        merged.activeTab = 'feed';
-      }
+      enforceUserScope(merged);
       return merged;
     } catch (e) {
+      defs.selectedBookKey = todayYmd();
       return defs;
     }
   }
@@ -106,18 +129,18 @@
     return state.users[0] || null;
   }
 
-  function getActiveUser() {
-    return getUserById(state.activeUserId);
-  }
+  function getActiveUser() { return getUserById(state.activeUserId); }
+  function isOwner() { var u = getActiveUser(); return !!(u && u.isOwner); }
+  function isAdminOrOwner() { var u = getActiveUser(); return !!(u && (u.isOwner || u.isAdmin)); }
+  function canSeeAllProperties() { return isAdminOrOwner(); }
+  function canSeeReadReceipts() { return isAdminOrOwner(); }
 
-  function isOwner() {
-    var u = getActiveUser();
-    return !!(u && u.isOwner);
-  }
-
-  function isManager() {
-    var u = getActiveUser();
-    return !!(u && (u.isOwner || u.isManager));
+  function getEffectivePropertyId(overridePropId) {
+    var me = getActiveUser();
+    if (!canSeeAllProperties()) {
+      return (me && me.propertyId && me.propertyId !== 'all') ? me.propertyId : (state.properties[0] ? state.properties[0].id : 'prop_bw');
+    }
+    return overridePropId !== undefined ? overridePropId : state.activePropertyId;
   }
 
   function getLogById(id) {
@@ -148,10 +171,7 @@
     var out = [];
     for (var i = 0; i < arr.length; i++) {
       var t = String(arr[i]).trim().replace(/^#+/, '').toLowerCase().replace(/\s+/g, '-');
-      if (t && !seen[t]) {
-        seen[t] = true;
-        out.push(t);
-      }
+      if (t && !seen[t]) { seen[t] = true; out.push(t); }
     }
     return out;
   }
@@ -164,15 +184,29 @@
 
   function isSameLocalDay(iso, targetDate) {
     var d = new Date(iso);
-    return (
-      d.getFullYear() === targetDate.getFullYear() &&
-      d.getMonth() === targetDate.getMonth() &&
-      d.getDate() === targetDate.getDate()
-    );
+    return d.getFullYear() === targetDate.getFullYear() && d.getMonth() === targetDate.getMonth() && d.getDate() === targetDate.getDate();
+  }
+
+  /* ===== Smart Catch-Up Rule (NO Vacation Mode!) =====
+     - Per Tanna: ALWAYS in Catch-Up regardless of age
+     - Critical: in Catch-Up for 7 days (falls off after 7 days)
+     - Follow-Up & FYI: in Catch-Up for last 24 hours only */
+  function isEligibleForCatchUp(log) {
+    if (!log || log.archived) return false;
+    if (log.severity === 'per_tanna') return true;
+    var ageMs = Date.now() - new Date(log.createdAt).getTime();
+    if (log.severity === 'critical') return ageMs <= 7 * DAY_MS;
+    return ageMs <= 24 * HOUR_MS;
+  }
+
+  function isUnreadForCatchUp(log, userId) {
+    var uid = userId || state.activeUserId;
+    if (!isEligibleForCatchUp(log)) return false;
+    return !log.readBy || log.readBy.indexOf(uid) === -1;
   }
 
   function getScopedLogs(includeArchived, overridePropId) {
-    var pid = overridePropId !== undefined ? overridePropId : state.activePropertyId;
+    var pid = getEffectivePropertyId(overridePropId);
     return state.logs.filter(function (l) {
       if (!includeArchived && l.archived) return false;
       if (pid !== 'all' && l.propertyId !== pid) return false;
@@ -198,7 +232,7 @@
   function getFilteredLogs() {
     var f = state.filters;
     var q = String(f.search || '').trim().toLowerCase();
-    var sevMeta = window.DeskBookV2Data.severities;
+    var sevMeta = window.DeskBookV21Data.severities;
     var now = new Date();
     var yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
@@ -206,22 +240,22 @@
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     sevenDaysAgo.setHours(0, 0, 0, 0);
 
-    var showArchived = f.status === 'archived';
+    var showArchived = f.status === 'archived' && isAdminOrOwner();
+    var pid = getEffectivePropertyId();
+
     var pool = state.logs.filter(function (l) {
-      if (state.activePropertyId !== 'all' && l.propertyId !== state.activePropertyId) return false;
+      if (pid !== 'all' && l.propertyId !== pid) return false;
       if (showArchived) return !!l.archived;
       return !l.archived;
     });
 
     var list = pool.filter(function (log) {
-      // Severity (BUG FIX: supports 'high' = critical + urgent)
       if (f.severity === 'high') {
-        if (log.severity !== 'critical' && log.severity !== 'urgent') return false;
+        if (log.severity !== 'critical' && log.severity !== 'per_tanna') return false;
       } else if (f.severity !== 'all' && log.severity !== f.severity) {
         return false;
       }
 
-      // Status (BUG FIX: supports 'active' = open + in_progress)
       if (f.status === 'active') {
         if (log.status === 'resolved') return false;
       } else if (f.status !== 'all' && f.status !== 'archived' && log.status !== f.status) {
@@ -231,7 +265,7 @@
       if (f.category !== 'all' && log.category !== f.category) return false;
       if (f.tag && (!log.tags || log.tags.indexOf(f.tag) === -1)) return false;
       if (f.roomKey && getRoomKeyForLog(log) !== f.roomKey) return false;
-      if (f.unreadOnly && log.readBy && log.readBy.indexOf(state.activeUserId) !== -1) return false;
+      if (f.unreadOnly && !isUnreadForCatchUp(log, state.activeUserId)) return false;
       if (f.pinnedOnly && !log.pinned) return false;
 
       if (f.datePreset === 'today' && !isSameLocalDay(log.createdAt, now)) return false;
@@ -248,16 +282,7 @@
       if (q) {
         var author = getUserById(log.authorId);
         var prop = getPropertyById(log.propertyId);
-        var haystack = [
-          log.title,
-          log.body,
-          log.category,
-          log.room,
-          log.shift,
-          (log.tags || []).join(' '),
-          author ? author.name : '',
-          prop ? prop.name : ''
-        ];
+        var haystack = [log.title, log.body, log.category, log.room, log.shift, (log.tags || []).join(' '), author ? author.name : '', prop ? prop.name : ''];
         if (log.comments && log.comments.length) {
           for (var i = 0; i < log.comments.length; i++) haystack.push(log.comments[i].text);
         }
@@ -277,20 +302,23 @@
       if (f.sortBy === 'active') return getLastActivityMs(b) - getLastActivityMs(a);
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
-
     return list;
   }
 
-  function getUnreadLogs(overridePropId) {
+  function getCatchUpLogs(overridePropId) {
     var uid = state.activeUserId;
+    var sevMeta = window.DeskBookV21Data.severities;
     return getScopedLogs(false, overridePropId)
-      .filter(function (l) { return !l.readBy || l.readBy.indexOf(uid) === -1; })
-      .sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+      .filter(function (l) { return isUnreadForCatchUp(l, uid); })
+      .sort(function (a, b) {
+        var ra = sevMeta[a.severity] ? sevMeta[a.severity].rank : 0;
+        var rb = sevMeta[b.severity] ? sevMeta[b.severity].rank : 0;
+        if (rb !== ra) return rb - ra;
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      });
   }
 
-  function getUnreadCount() {
-    return getUnreadLogs().length;
-  }
+  function getUnreadCount() { return getCatchUpLogs().length; }
 
   function getMentionsForActiveUser() {
     var me = getActiveUser();
@@ -311,13 +339,55 @@
     var now = new Date();
     for (var i = 0; i < scoped.length; i++) {
       var l = scoped[i];
-      if (!l.readBy || l.readBy.indexOf(uid) === -1) unread++;
+      if (isUnreadForCatchUp(l, uid)) unread++;
       if (l.status !== 'resolved') active++;
-      if ((l.severity === 'critical' || l.severity === 'urgent') && l.status !== 'resolved') highActive++;
+      if ((l.severity === 'critical' || l.severity === 'per_tanna') && l.status !== 'resolved') highActive++;
       if (l.pinned) pinned++;
       if (l.status === 'resolved' && isSameLocalDay(l.createdAt, now)) resolvedToday++;
     }
     return { unread: unread, active: active, highActive: highActive, pinned: pinned, resolvedToday: resolvedToday, total: scoped.length };
+  }
+
+  /* ===== Binder Book Days Index ===== */
+  function formatBookDateLabel(ymd) {
+    var today = todayYmd();
+    var y = new Date();
+    y.setDate(y.getDate() - 1);
+    var yest = toYmd(y);
+    var parts = ymd.split('-');
+    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    var shortStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    var fullStr = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    if (ymd === today) return { short: 'Today • ' + shortStr, full: 'Today — ' + fullStr };
+    if (ymd === yest) return { short: 'Yesterday • ' + shortStr, full: 'Yesterday — ' + fullStr };
+    return { short: shortStr, full: fullStr };
+  }
+
+  function getBookData() {
+    var scoped = getScopedLogs(false);
+    var uid = state.activeUserId;
+    var importantLogs = scoped
+      .filter(function (l) { return l.severity === 'critical' || l.severity === 'per_tanna'; })
+      .sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+    var importantUnread = importantLogs.filter(function (l) { return isUnreadForCatchUp(l, uid); }).length;
+
+    var byDate = {};
+    for (var i = 0; i < scoped.length; i++) {
+      var l = scoped[i];
+      var key = toYmd(new Date(l.createdAt));
+      if (!byDate[key]) byDate[key] = [];
+      byDate[key].push(l);
+    }
+
+    var keys = Object.keys(byDate).sort(function (a, b) { return b.localeCompare(a); });
+    var days = keys.map(function (k) {
+      var logs = byDate[k].sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+      var lbl = formatBookDateLabel(k);
+      var unread = logs.filter(function (l) { return isUnreadForCatchUp(l, uid); }).length;
+      return { key: k, shortLabel: lbl.short, fullLabel: lbl.full, logs: logs, unreadCount: unread };
+    });
+
+    return { importantLogs: importantLogs, importantUnread: importantUnread, days: days };
   }
 
   function getUpcomingReminders() {
@@ -326,7 +396,6 @@
       .sort(function (a, b) { return a.reminderDate.localeCompare(b.reminderDate); });
   }
 
-  // BUG FIX: Property-aware room keys so Room 108 at Best Western never merges with Room 108 at Kamiah Hotel
   function getRoomSummary() {
     var scoped = getScopedLogs(false);
     var map = {};
@@ -338,22 +407,14 @@
       var prop = getPropertyById(l.propertyId);
       if (!map[key]) {
         map[key] = {
-          roomKey: key,
-          room: r,
-          propertyId: l.propertyId,
+          roomKey: key, room: r, propertyId: l.propertyId,
           propertyName: prop ? prop.name : 'Hotel',
           propertyColor: prop ? prop.color : '#64748B',
-          count: 0,
-          openCount: 0,
-          hasCritical: false,
-          hasUrgent: false,
-          logs: []
+          count: 0, openCount: 0, logs: []
         };
       }
       map[key].count++;
       if (l.status !== 'resolved') map[key].openCount++;
-      if (l.severity === 'critical' && l.status !== 'resolved') map[key].hasCritical = true;
-      if (l.severity === 'urgent' && l.status !== 'resolved') map[key].hasUrgent = true;
       map[key].logs.push(l);
     }
     var arr = Object.keys(map).map(function (k) {
@@ -361,7 +422,6 @@
       return map[k];
     });
     arr.sort(function (a, b) {
-      if (b.hasCritical !== a.hasCritical) return b.hasCritical ? 1 : -1;
       if (b.openCount !== a.openCount) return b.openCount - a.openCount;
       if (a.propertyName !== b.propertyName) return a.propertyName.localeCompare(b.propertyName);
       return a.room.localeCompare(b.room, undefined, { numeric: true });
@@ -369,46 +429,53 @@
     return arr;
   }
 
-  // ===== Aunt Tanna's Daily Shift Read Accountability =====
-  function getDailyReadAccountability(propId) {
-    var cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 2);
-    cutoff.setHours(0, 0, 0, 0);
-    var recentLogs = getScopedLogs(false, propId).filter(function (l) {
-      return new Date(l.createdAt) >= cutoff || l.pinned;
+  /* Staff eligible to see/read a given hotel's log (used for Read Receipts & Tanna's Read Check) */
+  function getUsersForProperty(propId) {
+    return state.users.filter(function (u) {
+      return u.isOwner || u.isAdmin || u.propertyId === 'all' || u.propertyId === propId;
     });
-    var rows = state.users.map(function (u) {
+  }
+
+  /* Aunt Tanna's Accountability Board — applies exact Catch-Up rules & strict per-hotel scoping */
+  function getDailyReadAccountability(propFilter) {
+    var rows = [];
+    state.users.forEach(function (u) {
+      if (propFilter !== 'all' && !(u.isOwner || u.isAdmin || u.propertyId === propFilter)) return;
+      var userLogs = state.logs.filter(function (l) {
+        if (!isEligibleForCatchUp(l)) return false;
+        if (u.isOwner || u.isAdmin || u.propertyId === 'all') {
+          return propFilter === 'all' || l.propertyId === propFilter;
+        }
+        return l.propertyId === u.propertyId;
+      });
       var missed = [];
       var readCount = 0;
-      for (var i = 0; i < recentLogs.length; i++) {
-        var l = recentLogs[i];
-        if (l.readBy && l.readBy.indexOf(u.id) !== -1) readCount++;
-        else missed.push(l);
+      for (var i = 0; i < userLogs.length; i++) {
+        if (userLogs[i].readBy && userLogs[i].readBy.indexOf(u.id) !== -1) readCount++;
+        else missed.push(userLogs[i]);
       }
-      var pct = recentLogs.length ? Math.round((readCount / recentLogs.length) * 100) : 100;
-      return {
+      var pct = userLogs.length ? Math.round((readCount / userLogs.length) * 100) : 100;
+      rows.push({
         user: u,
-        totalCount: recentLogs.length,
+        totalCount: userLogs.length,
         readCount: readCount,
         missedCount: missed.length,
         missedLogs: missed,
         pct: pct
-      };
+      });
     });
     rows.sort(function (a, b) {
       if (b.missedCount !== a.missedCount) return b.missedCount - a.missedCount;
       return a.user.name.localeCompare(b.user.name);
     });
-    return { totalPosts: recentLogs.length, rows: rows };
+    return { rows: rows };
   }
 
-  // ===== Log Mutations =====
+  /* ===== Log Mutations ===== */
   function createLog(data) {
     var now = new Date();
-    var propId = data.propertyId;
-    if (!propId || propId === 'all') {
-      propId = state.properties[0] ? state.properties[0].id : 'prop_bw';
-    }
+    var propId = canSeeAllProperties() ? data.propertyId : getEffectivePropertyId();
+    if (!propId || propId === 'all') propId = state.properties[0] ? state.properties[0].id : 'prop_bw';
     var entry = {
       id: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       propertyId: propId,
@@ -433,8 +500,8 @@
     };
     state.logs.unshift(entry);
     state.draft = null;
-    var ok = save();
-    return { entry: entry, saved: ok };
+    state.selectedBookKey = toYmd(now);
+    return { entry: entry, saved: save() };
   }
 
   function updateLog(logId, updates) {
@@ -459,7 +526,7 @@
       beforeBody: log.body
     });
 
-    if (updates.propertyId && updates.propertyId !== 'all') log.propertyId = updates.propertyId;
+    if (canSeeAllProperties() && updates.propertyId && updates.propertyId !== 'all') log.propertyId = updates.propertyId;
     if (updates.title !== undefined) log.title = String(updates.title).trim();
     if (updates.body !== undefined) log.body = String(updates.body).trim();
     if (updates.severity !== undefined) log.severity = updates.severity;
@@ -470,12 +537,11 @@
     if (updates.pinned !== undefined) log.pinned = !!updates.pinned;
     if (updates.reminderDate !== undefined) log.reminderDate = String(updates.reminderDate || '').trim();
     if (updates.attachments !== undefined) log.attachments = updates.attachments;
-
-    var ok = save();
-    return { entry: log, saved: ok };
+    return { entry: log, saved: save() };
   }
 
   function archiveLog(logId, archived) {
+    if (!isAdminOrOwner()) return null;
     var log = getLogById(logId);
     if (!log) return null;
     log.archived = !!archived;
@@ -483,12 +549,9 @@
     var u = getActiveUser();
     if (!log.comments) log.comments = [];
     log.comments.push({
-      id: 'c_sys_' + Date.now(),
-      authorId: state.activeUserId,
-      createdAt: new Date().toISOString(),
-      shift: getCurrentShift(),
-      system: true,
-      text: (u ? u.name : 'Manager') + (archived ? ' archived this post.' : ' restored this post from archive.')
+      id: 'c_sys_' + Date.now(), authorId: state.activeUserId, createdAt: new Date().toISOString(),
+      shift: getCurrentShift(), system: true,
+      text: (u ? u.name : 'Admin') + (archived ? ' archived this post.' : ' restored this post from archive.')
     });
     save();
     return log;
@@ -501,11 +564,8 @@
     if (!log.comments) log.comments = [];
     var u = getActiveUser();
     log.comments.push({
-      id: 'c_sys_' + Date.now(),
-      authorId: state.activeUserId,
-      createdAt: new Date().toISOString(),
-      shift: getCurrentShift(),
-      system: true,
+      id: 'c_sys_' + Date.now(), authorId: state.activeUserId, createdAt: new Date().toISOString(),
+      shift: getCurrentShift(), system: true,
       text: (u ? u.name : 'User') + (log.pinned ? ' pinned this entry.' : ' unpinned this entry.')
     });
     save();
@@ -515,17 +575,14 @@
   function setLogStatus(logId, newStatus) {
     var log = getLogById(logId);
     if (!log || log.status === newStatus) return log;
-    var oldLabel = (window.DeskBookV2Data.statuses[log.status] || {}).label || log.status;
-    var newLabel = (window.DeskBookV2Data.statuses[newStatus] || {}).label || newStatus;
+    var oldLabel = (window.DeskBookV21Data.statuses[log.status] || {}).label || log.status;
+    var newLabel = (window.DeskBookV21Data.statuses[newStatus] || {}).label || newStatus;
     log.status = newStatus;
     if (!log.comments) log.comments = [];
     var u = getActiveUser();
     log.comments.push({
-      id: 'c_sys_' + Date.now(),
-      authorId: state.activeUserId,
-      createdAt: new Date().toISOString(),
-      shift: getCurrentShift(),
-      system: true,
+      id: 'c_sys_' + Date.now(), authorId: state.activeUserId, createdAt: new Date().toISOString(),
+      shift: getCurrentShift(), system: true,
       text: (u ? u.name : 'User') + ' changed status from ' + oldLabel + ' to ' + newLabel + '.'
     });
     save();
@@ -539,23 +596,18 @@
     if (!log.comments) log.comments = [];
     log.comments.push({
       id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-      authorId: state.activeUserId,
-      createdAt: new Date().toISOString(),
-      shift: getCurrentShift(),
-      text: clean
+      authorId: state.activeUserId, createdAt: new Date().toISOString(),
+      shift: getCurrentShift(), text: clean
     });
     if (!log.readBy) log.readBy = [];
     if (log.readBy.indexOf(state.activeUserId) === -1) log.readBy.push(state.activeUserId);
     if (optionalStatus && optionalStatus !== log.status) {
-      var newLabel = (window.DeskBookV2Data.statuses[optionalStatus] || {}).label || optionalStatus;
+      var newLabel = (window.DeskBookV21Data.statuses[optionalStatus] || {}).label || optionalStatus;
       log.status = optionalStatus;
       var u = getActiveUser();
       log.comments.push({
-        id: 'c_sys_' + (Date.now() + 1),
-        authorId: state.activeUserId,
-        createdAt: new Date().toISOString(),
-        shift: getCurrentShift(),
-        system: true,
+        id: 'c_sys_' + (Date.now() + 1), authorId: state.activeUserId, createdAt: new Date().toISOString(),
+        shift: getCurrentShift(), system: true,
         text: (u ? u.name : 'User') + ' marked this entry as ' + newLabel + '.'
       });
     }
@@ -578,6 +630,7 @@
     return log;
   }
 
+  /* Auto-read only: opening a note automatically marks it as read */
   function markAsRead(logId) {
     var log = getLogById(logId);
     if (!log) return null;
@@ -589,41 +642,12 @@
     return log;
   }
 
-  function toggleRead(logId) {
-    var log = getLogById(logId);
-    if (!log) return null;
-    if (!log.readBy) log.readBy = [];
-    var idx = log.readBy.indexOf(state.activeUserId);
-    if (idx === -1) log.readBy.push(state.activeUserId);
-    else log.readBy.splice(idx, 1);
-    save();
-    return log;
-  }
-
-  function markAllRead() {
-    var unread = getUnreadLogs();
-    for (var i = 0; i < unread.length; i++) {
-      if (!unread[i].readBy) unread[i].readBy = [];
-      if (unread[i].readBy.indexOf(state.activeUserId) === -1) {
-        unread[i].readBy.push(state.activeUserId);
-      }
-    }
-    save();
-    return unread.length;
-  }
-
-  // ===== Properties & Contacts CRUD =====
+  /* ===== Properties & Contacts CRUD ===== */
   function addProperty(data) {
+    if (!isAdminOrOwner()) return null;
     var name = String(data.name || '').trim();
     if (!name) return null;
-    var prop = {
-      id: 'prop_' + Date.now(),
-      name: name,
-      short: makeShortName(name),
-      subtitle: String(data.subtitle || 'Hotel / Business Property').trim(),
-      color: data.color || '#0F766E',
-      contacts: []
-    };
+    var prop = { id: 'prop_' + Date.now(), name: name, short: makeShortName(name), subtitle: String(data.subtitle || 'Hotel / Business Property').trim(), color: data.color || '#0F766E', contacts: [] };
     state.properties.push(prop);
     state.activePropertyId = prop.id;
     save();
@@ -631,12 +655,10 @@
   }
 
   function updateProperty(id, data) {
+    if (!isAdminOrOwner()) return null;
     var prop = getPropertyById(id);
     if (!prop) return null;
-    if (data.name !== undefined && String(data.name).trim()) {
-      prop.name = String(data.name).trim();
-      prop.short = makeShortName(prop.name);
-    }
+    if (data.name !== undefined && String(data.name).trim()) { prop.name = String(data.name).trim(); prop.short = makeShortName(prop.name); }
     if (data.subtitle !== undefined) prop.subtitle = String(data.subtitle).trim();
     if (data.color !== undefined) prop.color = data.color;
     save();
@@ -644,6 +666,7 @@
   }
 
   function deleteProperty(id) {
+    if (!isAdminOrOwner()) return { ok: false, error: 'Not authorized.' };
     if (state.properties.length <= 1) return { ok: false, error: 'You must keep at least one property.' };
     state.properties = state.properties.filter(function (p) { return p.id !== id; });
     if (state.activePropertyId === id) state.activePropertyId = state.properties[0].id;
@@ -655,12 +678,7 @@
     var prop = getPropertyById(propId);
     if (!prop) return null;
     if (!prop.contacts) prop.contacts = [];
-    var ct = {
-      id: 'ct_' + Date.now(),
-      label: String(data.label || '').trim(),
-      role: String(data.role || '').trim(),
-      phone: String(data.phone || '').trim()
-    };
+    var ct = { id: 'ct_' + Date.now(), label: String(data.label || '').trim(), role: String(data.role || '').trim(), phone: String(data.phone || '').trim() };
     if (!ct.label || !ct.phone) return null;
     prop.contacts.push(ct);
     save();
@@ -675,7 +693,7 @@
     return true;
   }
 
-  // ===== Users CRUD (with duplicate PIN check!) =====
+  /* ===== Users CRUD (with hotel assignment & duplicate PIN block) ===== */
   function findPinOwner(pin, excludeUserId) {
     var clean = String(pin || '').trim();
     for (var i = 0; i < state.users.length; i++) {
@@ -686,6 +704,7 @@
   }
 
   function addUser(data) {
+    if (!isAdminOrOwner()) return { ok: false, error: 'Only Owner or Admin can add staff.' };
     var name = String(data.name || '').trim();
     if (!name) return { ok: false, error: 'Please enter a staff name.' };
     var pin = String(data.pin || '').replace(/\D/g, '').slice(0, 4);
@@ -694,24 +713,17 @@
     if (conflict) return { ok: false, error: 'PIN ' + pin + ' is already used by ' + conflict.name + '.' };
 
     var role = String(data.role || 'Front Desk').trim();
-    var user = {
-      id: 'u_' + Date.now(),
-      name: name,
-      role: role,
-      isOwner: role === 'Owner',
-      isManager: role === 'Owner' || role === 'Manager',
-      pin: pin,
-      avatar: makeShortName(name),
-      color: data.color || '#0EA5E9',
-      propertyId: 'all',
-      online: true
-    };
+    var isOw = role === 'Owner';
+    var isAd = isOw || role === 'Admin';
+    var propId = isAd ? 'all' : (data.propertyId || state.properties[0].id);
+    var user = { id: 'u_' + Date.now(), name: name, role: role, isOwner: isOw, isAdmin: isAd, pin: pin, avatar: makeShortName(name), color: data.color || '#0EA5E9', propertyId: propId, online: true };
     state.users.push(user);
     save();
     return { ok: true, user: user };
   }
 
   function updateUser(id, data) {
+    if (!isAdminOrOwner()) return { ok: false, error: 'Only Owner or Admin can edit staff.' };
     var user = getUserById(id);
     if (!user) return { ok: false, error: 'User not found.' };
     var name = String(data.name || '').trim();
@@ -722,28 +734,31 @@
     if (conflict) return { ok: false, error: 'PIN ' + pin + ' is already used by ' + conflict.name + '.' };
 
     var role = String(data.role || user.role).trim();
-    // Prevent removing the last owner
     if (user.isOwner && role !== 'Owner') {
       var ownerCount = state.users.filter(function (u) { return u.isOwner; }).length;
       if (ownerCount <= 1) return { ok: false, error: 'At least one Owner account is required.' };
     }
+    var isOw = role === 'Owner';
+    var isAd = isOw || role === 'Admin';
     user.name = name;
     user.avatar = makeShortName(name);
     user.role = role;
-    user.isOwner = role === 'Owner';
-    user.isManager = role === 'Owner' || role === 'Manager';
+    user.isOwner = isOw;
+    user.isAdmin = isAd;
+    user.propertyId = isAd ? 'all' : (data.propertyId || state.properties[0].id);
     user.pin = pin;
+    enforceUserScope(state);
     save();
     return { ok: true, user: user };
   }
 
   function deleteUser(id) {
+    if (!isAdminOrOwner()) return { ok: false, error: 'Not authorized.' };
     if (id === state.activeUserId) return { ok: false, error: 'Switch to another account before removing this one.' };
     var user = getUserById(id);
     if (!user) return { ok: false, error: 'User not found.' };
-    if (user.isOwner) {
-      var ownerCount = state.users.filter(function (u) { return u.isOwner; }).length;
-      if (ownerCount <= 1) return { ok: false, error: 'Cannot remove the only Owner account.' };
+    if (user.isOwner && state.users.filter(function (u) { return u.isOwner; }).length <= 1) {
+      return { ok: false, error: 'Cannot remove the only Owner account.' };
     }
     state.users = state.users.filter(function (u) { return u.id !== id; });
     save();
@@ -755,16 +770,17 @@
     if (!u) return false;
     state.activeUserId = id;
     u.online = true;
-    if (!u.isOwner && state.activeTab === 'tanna') state.activeTab = 'feed';
+    state.filters = defaultFilters();
+    state.selectedRoomKey = '';
+    enforceUserScope(state);
+    var book = getBookData();
+    if (book.days.length) state.selectedBookKey = book.days[0].key;
+    else state.selectedBookKey = 'important';
     save();
     return true;
   }
 
-  function findUserByPin(pin) {
-    return findPinOwner(pin, null);
-  }
-
-  // ===== Aunt Tanna's Grudge Book CRUD =====
+  /* ===== Grudge Book CRUD (Owner only) ===== */
   function getFilteredGrudges() {
     var gf = state.grudgeFilters;
     var q = String(gf.search || '').trim().toLowerCase();
@@ -774,20 +790,17 @@
       if (q) {
         var tu = getUserById(g.targetUserId);
         var p = getPropertyById(g.propertyId);
-        var hay = [g.title, g.body, tu ? tu.name : '', p ? p.name : ''].join(' ').toLowerCase();
-        if (hay.indexOf(q) === -1) return false;
+        if ([g.title, g.body, tu ? tu.name : '', p ? p.name : ''].join(' ').toLowerCase().indexOf(q) === -1) return false;
       }
       return true;
-    }).sort(function (a, b) {
-      return new Date(b.createdAt) - new Date(a.createdAt);
-    });
+    }).sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
   }
 
   function createGrudge(data) {
     var g = {
       id: 'gr_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       targetUserId: data.targetUserId || state.users[0].id,
-      propertyId: data.propertyId || (state.properties[0] ? state.properties[0].id : 'prop_bw'),
+      propertyId: data.propertyId || state.properties[0].id,
       title: String(data.title || '').trim(),
       body: String(data.body || '').trim(),
       level: data.level || 'side_eye',
@@ -815,18 +828,8 @@
     return g;
   }
 
-  function deleteGrudge(id) {
-    state.grudges = state.grudges.filter(function (g) { return g.id !== id; });
-    save();
-  }
-
-  function setGrudgeStatus(id, status) {
-    var g = getGrudgeById(id);
-    if (!g) return null;
-    g.status = status;
-    save();
-    return g;
-  }
+  function deleteGrudge(id) { state.grudges = state.grudges.filter(function (g) { return g.id !== id; }); save(); }
+  function setGrudgeStatus(id, status) { var g = getGrudgeById(id); if (!g) return null; g.status = status; save(); return g; }
 
   function toggleGrudgeReaction(id, emoji) {
     var g = getGrudgeById(id);
@@ -835,10 +838,7 @@
     if (!g.reactions[emoji]) g.reactions[emoji] = [];
     var idx = g.reactions[emoji].indexOf(state.activeUserId);
     if (idx === -1) g.reactions[emoji].push(state.activeUserId);
-    else {
-      g.reactions[emoji].splice(idx, 1);
-      if (g.reactions[emoji].length === 0) delete g.reactions[emoji];
-    }
+    else { g.reactions[emoji].splice(idx, 1); if (!g.reactions[emoji].length) delete g.reactions[emoji]; }
     save();
     return g;
   }
@@ -848,40 +848,23 @@
     var clean = String(text || '').trim();
     if (!g || !clean) return null;
     if (!g.comments) g.comments = [];
-    g.comments.push({
-      id: 'gc_' + Date.now(),
-      authorId: state.activeUserId,
-      createdAt: new Date().toISOString(),
-      text: clean
-    });
+    g.comments.push({ id: 'gc_' + Date.now(), authorId: state.activeUserId, createdAt: new Date().toISOString(), text: clean });
     save();
     return g;
   }
 
   function createGrudgeTemplate(data) {
-    var tpl = {
-      id: 'gt_' + Date.now(),
-      label: String(data.label || '').trim(),
-      level: data.level || 'side_eye',
-      defaultTitle: String(data.defaultTitle || '').trim(),
-      defaultBody: String(data.defaultBody || '').trim()
-    };
+    var tpl = { id: 'gt_' + Date.now(), label: String(data.label || '').trim(), level: data.level || 'side_eye', defaultTitle: String(data.defaultTitle || '').trim(), defaultBody: String(data.defaultBody || '').trim() };
     if (!tpl.label) return null;
     state.grudgeTemplates.push(tpl);
     save();
     return tpl;
   }
 
-  function deleteGrudgeTemplate(id) {
-    state.grudgeTemplates = state.grudgeTemplates.filter(function (t) { return t.id !== id; });
-    save();
-  }
+  function deleteGrudgeTemplate(id) { state.grudgeTemplates = state.grudgeTemplates.filter(function (t) { return t.id !== id; }); save(); }
 
-  // ===== Google Sheets / Backup CSV Export =====
-  function csvCell(val) {
-    var s = String(val == null ? '' : val).replace(/"/g, '""');
-    return '"' + s + '"';
-  }
+  /* ===== Google Sheets CSV Export ===== */
+  function csvCell(val) { return '"' + String(val == null ? '' : val).replace(/"/g, '""') + '"'; }
 
   function buildLogsCsv() {
     var headers = ['Log ID', 'Property', 'Date/Time', 'Shift', 'Author', 'Severity', 'Status', 'Category', 'Room / Area', 'Tags', 'Title', 'Details', 'Read By', 'Updates Count', 'Archived'];
@@ -889,50 +872,46 @@
     state.logs.forEach(function (l) {
       var prop = getPropertyById(l.propertyId);
       var author = getUserById(l.authorId);
-      var readNames = (l.readBy || []).map(function (uid) {
-        var u = getUserById(uid);
-        return u ? u.name : uid;
-      }).join('; ');
+      var readNames = (l.readBy || []).map(function (uid) { var u = getUserById(uid); return u ? u.name : uid; }).join('; ');
       rows.push([
-        l.id,
-        prop ? prop.name : l.propertyId,
-        new Date(l.createdAt).toLocaleString(),
-        l.shift,
-        author ? author.name : l.authorId,
-        l.severity,
-        l.status,
-        l.category,
-        l.room || '',
-        (l.tags || []).join(', '),
-        l.title,
-        l.body,
-        readNames,
-        (l.comments || []).filter(function (c) { return !c.system; }).length,
-        l.archived ? 'Yes' : 'No'
+        l.id, prop ? prop.name : l.propertyId, new Date(l.createdAt).toLocaleString(), l.shift,
+        author ? author.name : l.authorId, l.severity, l.status, l.category, l.room || '',
+        (l.tags || []).join(', '), l.title, l.body, readNames,
+        (l.comments || []).filter(function (c) { return !c.system; }).length, l.archived ? 'Yes' : 'No'
       ].map(csvCell).join(','));
     });
     return rows.join('\r\n');
   }
 
-  window.DeskBookV2State = {
+  window.DeskBookV21State = {
     get: function () { return state; },
     save: save,
     todayYmd: todayYmd,
     reset: function () {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
       state = buildDefaults();
+      state.selectedBookKey = todayYmd();
       save();
       return state;
     },
     defaultFilters: defaultFilters,
     resetFilters: function () { state.filters = defaultFilters(); save(); },
     setTheme: function (theme) { state.theme = theme === 'dark' ? 'dark' : 'light'; save(); },
-    setProperty: function (id) { state.activePropertyId = id; state.selectedRoomKey = ''; save(); },
+    setProperty: function (id) {
+      if (!canSeeAllProperties()) return;
+      state.activePropertyId = id;
+      state.selectedRoomKey = '';
+      var book = getBookData();
+      state.selectedBookKey = book.days.length ? book.days[0].key : 'important';
+      save();
+    },
     setTab: function (tab) {
       if (tab === 'tanna' && !isOwner()) return;
+      if (tab === 'manage' && !isAdminOrOwner()) return;
       state.activeTab = tab;
       save();
     },
+    setBookKey: function (k) { state.selectedBookKey = k; save(); },
     setTannaSubTab: function (sub) { state.tannaSubTab = sub; save(); },
     saveDraft: function (draftObj) { state.draft = draftObj; return save(); },
     clearDraft: function () { state.draft = null; save(); },
@@ -941,17 +920,24 @@
     getUserById: getUserById,
     getActiveUser: getActiveUser,
     isOwner: isOwner,
-    isManager: isManager,
+    isAdminOrOwner: isAdminOrOwner,
+    canSeeAllProperties: canSeeAllProperties,
+    canSeeReadReceipts: canSeeReadReceipts,
+    getEffectivePropertyId: getEffectivePropertyId,
+    getUsersForProperty: getUsersForProperty,
     getLogById: getLogById,
     getGrudgeById: getGrudgeById,
     getGrudgeTemplateById: getGrudgeTemplateById,
     getRoomKeyForLog: getRoomKeyForLog,
+    isEligibleForCatchUp: isEligibleForCatchUp,
+    isUnreadForCatchUp: isUnreadForCatchUp,
     getScopedLogs: getScopedLogs,
     getFilteredLogs: getFilteredLogs,
-    getUnreadLogs: getUnreadLogs,
+    getCatchUpLogs: getCatchUpLogs,
     getUnreadCount: getUnreadCount,
     getMentionsForActiveUser: getMentionsForActiveUser,
     getKPIs: getKPIs,
+    getBookData: getBookData,
     getUpcomingReminders: getUpcomingReminders,
     getRoomSummary: getRoomSummary,
     getDailyReadAccountability: getDailyReadAccountability,
@@ -963,8 +949,6 @@
     addComment: addComment,
     toggleReaction: toggleReaction,
     markAsRead: markAsRead,
-    toggleRead: toggleRead,
-    markAllRead: markAllRead,
     addProperty: addProperty,
     updateProperty: updateProperty,
     deleteProperty: deleteProperty,
@@ -974,7 +958,7 @@
     updateUser: updateUser,
     deleteUser: deleteUser,
     setUser: setUser,
-    findUserByPin: findUserByPin,
+    findUserByPin: function (pin) { return findPinOwner(pin, null); },
     getFilteredGrudges: getFilteredGrudges,
     createGrudge: createGrudge,
     updateGrudge: updateGrudge,
